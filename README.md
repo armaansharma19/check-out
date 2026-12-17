@@ -1,168 +1,137 @@
 # Check-Out
 
-A QR-based, multi-tenant point-of-sale (POS) and billing system designed for small retail marts.
+A QR-based, multi-tenant point-of-sale (POS) and billing system for small retail marts.
 
-The project is being developed as a portfolio project with a **zero-cost hosting and tooling goal**. It will provide a desktop administration experience for mart owners and an installable mobile Progressive Web App (PWA) for employees.
+The goal is to build a portfolio-quality full-stack application while keeping the **development and hosting budget at ₹0**. Owners will manage products and employees from a desktop dashboard. Employees will use an installable mobile Progressive Web App (PWA) to scan products, confirm quantities, create bills, and review transactions.
 
-> **Status:** Planning / initial setup. Features described below are planned and are not yet implemented.
+> **Current status:** Initial project scaffold. Product features are planned and are not yet implemented.
 
-## Product vision
+## Product capabilities (planned)
 
-Mart owners manage their mart from a web dashboard. They register products by storing a QR code value, product name, and price, and create employee accounts. Employees sign in on their phones, scan product QR codes, confirm each product and quantity, build a cart, and complete checkout.
+### Owner dashboard
+- Manage mart details, products, and employees.
+- Store product name, price, and the text value encoded in an externally generated QR code.
+- View all transactions, receipts, and sales analytics.
+- Cancel transactions or process refunds; record each sensitive action in an audit log.
 
-Each mart's products, employees, customers, and transactions must remain isolated from every other mart.
-
-## Planned roles and capabilities
-
-### Mart owner
-- Register and manage a mart account.
-- Add, edit, and remove products.
-- Store the text value encoded in each externally generated product QR code.
-- Create, deactivate, and reset employee accounts.
-- View all mart transactions and detailed receipts.
-- View sales analytics and employee-wise reports.
-- Cancel transactions and process refunds, with an audit trail.
-
-### Employee
-- Sign in using credentials created by the mart owner.
-- Use the mobile QR scanner and product confirmation flow.
-- Adjust quantity before confirming a scanned product.
-- Return to scanning after adding an item.
-- End scanning and review or edit the cart.
-- Capture the customer's mobile number and payment method (UPI, card, or cash).
-- Generate a bill and PDF receipt.
+### Employee mobile app
+- Sign in using credentials created by the owner.
+- Scan a product QR code and review its details.
+- Adjust quantity, then choose **Confirm & Add** to return to scanning.
+- Choose **End Scanning** to review and edit the cart.
+- Enter the customer's mobile number and record UPI, card, or cash as the payment method.
+- Complete checkout and save a PDF receipt.
 - View and filter all transactions belonging to their own mart. Employees cannot cancel or refund transactions.
+
+### Multi-mart isolation
+Every mart's employees, products, customers, transactions, and audit records must be isolated. The server must derive the tenant from the authenticated session, not trust a tenant ID supplied by the browser.
 
 ## Checkout flow
 
-1. Employee starts a checkout and enters the customer's mobile number.
-2. Employee scans a product QR code.
-3. The app decodes the QR content and looks up the product within the authenticated employee's mart.
-4. A product confirmation screen displays the product details and lets the employee adjust quantity.
-5. **Confirm & Add** adds the item to the cart and returns to the scanner.
-6. Repeated intentional scans of the same product increase its cart quantity. Repeated camera detections from one scan must not accidentally add duplicates.
-7. Employee selects **End Scanning** and reviews or edits the cart.
-8. Employee selects the payment method and confirms checkout.
-9. The system saves the transaction and its line items, then generates a receipt/PDF.
+1. Enter the customer's mobile number.
+2. Scan a QR code; the browser decodes it to text.
+3. Look up that value within the authenticated employee's mart.
+4. Review the product and adjust quantity.
+5. Confirm & Add; return to scanning.
+6. End Scanning and review/edit the cart.
+7. Select the payment method and confirm checkout.
+8. Save the transaction and line items atomically; generate a PDF receipt.
 
-Product prices must be retrieved from the database, not trusted from QR contents. Transaction line items should preserve the product name and unit price at the time of sale.
+Intentional repeated scans may increase quantity. Repeated camera detections from a single physical scan must not. Prices are fetched from the database, never trusted from QR contents. Transaction items preserve the product name and price at the time of sale.
 
-## Transaction history
+## Transaction history and analytics
 
-Employees can view recent transactions for their own mart and filter by:
-- Employee name
-- Minimum and maximum transaction amount
-- Customer mobile number
-- Transaction date
+Employees can view recent transactions in their mart and filter by employee name, amount range, customer mobile number, and date. Owners can see sales analytics including revenue, transaction count, average bill value, best-selling products, payment-method breakdown, employee-wise sales, and daily/weekly/monthly trends.
 
-Owners have full transaction visibility and exclusive cancellation/refund permissions. Sensitive actions should be recorded in an audit log with actor, timestamp, reason, and affected transaction.
-
-## Analytics
-
-Planned owner dashboard metrics:
-- Revenue and transaction count
-- Average transaction value
-- Best-selling products by quantity
-- Revenue by payment method
-- Employee-wise sales
-- Daily, weekly, and monthly sales trends
-
-## Version 1 scope
-
-**Included**
-- Separate owner and employee experiences
-- Multi-mart account and data isolation
-- Product and QR-value management
-- Mobile-first installable PWA
-- QR scanning and product confirmation
-- Cart review and checkout
-- Customer mobile number and payment method
-- Transaction history and filtering
-- PDF receipts
-- Owner analytics
-- Owner-only cancellations/refunds and audit records
-
-**Deferred**
-- Stock/inventory tracking and stock deductions
-- Automatic QR image generation
-- Thermal printer integration
-- Native Android/iOS applications
-
-Mart owners will generate QR codes using an external QR generator. The database will store the decoded QR text as a unique product identifier within that mart.
+Version 1 does not include stock tracking, payment gateway processing, QR generation, or thermal printer integration. Selecting a payment method records the customer's stated method; it does not verify or collect the payment.
 
 ## Proposed technology
 
 | Layer | Technology |
-| --- | --- |
-| Frontend | React |
+|---|---|
+| Frontend | React + Vite |
 | Styling | Tailwind CSS |
-| Employee app | Progressive Web App (PWA) |
-| QR decoding | html5-qrcode (to be evaluated during implementation) |
+| Employee experience | Progressive Web App |
+| QR decoding | Library to be evaluated (candidate: html5-qrcode) |
 | Backend | Node.js + Express |
 | Database | PostgreSQL |
-| Database hosting | Supabase free tier (subject to current limits and policies) |
+| Database hosting | Supabase free tier (subject to current limits) |
 | Frontend hosting | GitHub Pages |
-| Backend hosting | Render free web service (subject to current limits and policies) |
+| Backend hosting | Render free web service (subject to current limits) |
 
-The backend will own authorization and business logic. The browser must never receive database credentials or privileged secrets. Database queries must enforce mart-level isolation; frontend-only route hiding is not a security boundary.
+The browser must never receive database credentials or privileged secrets. Server-side authorization and database constraints must enforce mart-level isolation.
 
-## High-level architecture
-
-```text
-Owner desktop browser ─┐
-                       ├── React PWA ── HTTPS API ── Node.js / Express
-Employee mobile PWA ───┘                                │
-                                                       │
-                                                 PostgreSQL
-                                                (Supabase)
-```
-
-GitHub Pages will serve the frontend. The Express API will be deployed separately. PostgreSQL will be hosted independently of the API, so restarting or redeploying the API does not erase database records.
-
-## Repository structure (target)
-
-The exact structure may evolve as implementation starts.
+## Repository structure
 
 ```text
 check-out/
-├── client/                 # React PWA (owner + employee interfaces)
-├── server/                 # Node.js + Express API
-├── docs/                   # Requirements, architecture, API and decisions
-├── database/               # SQL schema, migrations and seed data
-├── .gitignore
+├── client/                 # React application and PWA
+├── server/                 # Express REST API
+├── database/               # PostgreSQL schema and migrations
+├── docs/                   # Product requirements and architecture
+├── .github/workflows/      # Automated checks
+├── package.json            # npm workspaces and root scripts
 └── README.md
 ```
 
-## Security and engineering principles
-
-- Enforce tenant isolation on the server and in database access policies.
-- Hash passwords using a suitable password-hashing algorithm; never store plaintext passwords.
-- Keep secrets in environment variables and out of Git.
-- Use role-based authorization for owner and employee operations.
-- Validate and normalize all API input.
-- Use database transactions when finalizing a checkout so a bill and its line items are saved consistently.
-- Record historical product names and prices on transaction line items.
-- Use audit records for owner cancellation/refund operations.
-- Add automated tests for authentication, tenant isolation, checkout, and authorization.
-- Provide regular database exports/backups; free hosting tiers are not a substitute for backups.
-
-## Development roadmap
-
-1. Repository documentation and project structure
-2. Requirements and architecture decisions
-3. Database schema and migrations
-4. Backend foundation, configuration, validation, and tests
-5. Authentication, roles, and tenant isolation
-6. Owner product and employee management
-7. Employee PWA and QR scanning
-8. Cart, checkout, transactions, and PDF receipts
-9. Transaction search and owner analytics
-10. Security review, deployment, and end-to-end testing
+More detail:
+- [Version 1 product requirements](docs/PROJECT_SPEC.md)
+- [Architecture notes](docs/ARCHITECTURE.md)
 
 ## Local development
 
-Setup instructions will be added when the client and server scaffolds are committed.
+### Requirements
+- Node.js **24** (see `.nvmrc`)
+- npm (included with Node.js)
+
+On macOS with nvm:
+
+```bash
+nvm install
+nvm use
+```
+
+Install dependencies from the repository root:
+
+```bash
+npm install
+```
+
+Create the local API environment file:
+
+```bash
+cp server/.env.example server/.env
+```
+
+Start both the frontend and API:
+
+```bash
+npm run dev
+```
+
+- Frontend: http://localhost:5173
+- API health check: http://localhost:4000/api/health
+
+Run the API tests and frontend production build:
+
+```bash
+npm test
+npm run build
+```
+
+The frontend's public API URL can be set in `client/.env` using `VITE_API_BASE_URL`. Never put secrets in variables prefixed with `VITE_`; they are exposed to browser code.
+
+## Engineering principles
+
+- Hash passwords; never store plaintext passwords.
+- Keep credentials in environment variables and out of Git.
+- Enforce role permissions and tenant isolation on the server.
+- Use database transactions when finalizing a checkout.
+- Preserve historical product/price snapshots on transaction items.
+- Test authentication, cross-tenant access denial, checkout, and owner-only actions.
+- Keep backup/export instructions for the database.
+- Verify free-tier limits and inactivity policies before deployment.
 
 ## License
 
-No license has been selected yet. Until one is added, standard copyright applies; public visibility does not automatically grant permission to reuse the code.
+No license has been selected. Until one is added, standard copyright applies; public visibility does not automatically grant permission to reuse the code.
