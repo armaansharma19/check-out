@@ -1,0 +1,21 @@
+{
+  "name": "check-out",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QR-based multi-tenant point-of-sale and billing system",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,CLIENT \"npm run dev --workspace @checkout/server\" \"npm run dev --workspace @checkout/client\"",
+    "build": "npm run build --workspace @checkout/client",
+    "test": "npm run test --workspace @checkout/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
