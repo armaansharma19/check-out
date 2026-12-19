@@ -1,7 +1,8 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-
+import { getPool } from "./db.js";
+import authRoutes from "./routes/auth.routes.js";
 const app = express();
 
 const allowedOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
@@ -14,6 +15,7 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "100kb" }));
+app.use("/api/auth", authRoutes);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
@@ -21,6 +23,24 @@ app.get("/api/health", (_request, response) => {
     service: "check-out-api",
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get("/api/health/db", async (_request, response) => {
+  try {
+    await getPool().query("SELECT 1");
+
+    response.status(200).json({
+      status: "ok",
+      database: "connected",
+    });
+  } catch (error) {
+    console.error("Database health check failed:", error.message);
+
+    response.status(503).json({
+      status: "error",
+      database: "unavailable",
+    });
+  }
 });
 
 app.use((_request, response) => {
