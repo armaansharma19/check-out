@@ -6,6 +6,128 @@ import { getPool } from "../db.js";
 
 const router = Router();
 
+
+router.post("/login", async (request, response) => {
+  const body = request.body ?? {};
+
+  const email =
+    typeof body.email === "string"
+      ? body.email.trim().toLowerCase()
+      : "";
+
+  const password =
+    typeof body.password === "string"
+      ? body.password
+      : "";
+
+  // 1. Validate input.
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    password.length === 0 ||
+    Buffer.byteLength(password, "utf8") > 72
+  ) {
+    return response.status(400).json({
+      error: {
+        code: "INVALID_INPUT",
+        message: "Please provide a valid email and password.",
+      },
+    });
+  }
+
+  // 2. Check JWT configuration.
+  const jwtSecret = process.env.JWT_SECRET;
+
+  if (!jwtSecret || Buffer.byteLength(jwtSecret, "utf8") < 32) {
+    throw new Error("JWT_SECRET must contain at least 32 bytes.");
+  }
+
+  // 3. Find the owner and their mart.
+  const result = await getPool().query(
+    `SELECT
+       u.id,
+       u.mart_id,
+       u.full_name,
+       u.email,
+       u.password_hash,
+       u.role,
+       u.is_active,
+       m.name AS mart_name,
+       m.mart_code
+     FROM users u
+     JOIN marts m ON m.id = u.mart_id
+     WHERE lower(u.email) = $1
+       AND u.role = 'owner'
+     LIMIT 1`,
+    [email],
+  );
+
+  const owner = result.rows[0];
+
+  // Use the same response for an unknown, inactive or incorrect account.
+  if (!owner || !owner.is_active) {
+    return response.status(401).json({
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password.",
+      },
+    });
+  }
+
+  // 4. Compare the supplied password with its stored hash.
+  const passwordMatches = await bcrypt.compare(
+    password,
+    owner.password_hash,
+  );
+
+  if (!passwordMatches) {
+    return response.status(401).json({
+      error: {
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password.",
+      },
+    });
+  }
+
+  // 5. Generate JWT.
+  const accessToken = jwt.sign(
+    {
+      martId: owner.mart_id,
+      role: owner.role,
+    },
+    jwtSecret,
+    {
+      subject: owner.id,
+      algorithm: "HS256",
+      expiresIn: "1h",
+      issuer: "check-out-api",
+      audience: "check-out-client",
+    },
+  );
+
+  // 6. Return authenticated owner details.
+  return response.status(200).json({
+    message: "Login successful.",
+    data: {
+      mart: {
+        id: owner.mart_id,
+        name: owner.mart_name,
+        code: owner.mart_code,
+      },
+      owner: {
+        id: owner.id,
+        name: owner.full_name,
+        email: owner.email,
+        role: owner.role,
+      },
+      accessToken,
+      tokenType: "Bearer",
+      expiresIn: 3600,
+    },
+  });
+});
+
+
 router.post("/register", async (request, response) => {
   const body = request.body ?? {};
 
