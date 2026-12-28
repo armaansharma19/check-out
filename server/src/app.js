@@ -53,6 +53,7 @@ app.use((_request, response) => {
 });
 
 app.use((error, _request, response, _next) => {
+  console.error("Unhandled API error:", error);
   const status = Number.isInteger(error.status) ? error.status : 500;
 
   response.status(status).json({

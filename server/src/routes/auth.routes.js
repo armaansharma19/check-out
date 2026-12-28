@@ -3,9 +3,26 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getPool } from "../db.js";
-
+import { authenticate } from "../middleware/auth.middleware.js";
 const router = Router();
 
+router.get("/me", authenticate, (request, response) => {
+  response.status(200).json({
+    message: "Authenticated successfully.",
+    data: {
+      user: {
+        id: request.auth.userId,
+        name: request.auth.fullName,
+        email: request.auth.email,
+        role: request.auth.role,
+      },
+      mart: {
+        name: request.auth.martName,
+        code: request.auth.martCode,
+      },
+    },
+  });
+});
 
 router.post("/login", async (request, response) => {
   const body = request.body ?? {};
