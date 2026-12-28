@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import { getPool } from "./db.js";
 import authRoutes from "./routes/auth.routes.js";
+import employeeRoutes from "./routes/employee.routes.js";
 const app = express();
 
 const allowedOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
@@ -16,6 +17,7 @@ app.use(
 );
 app.use(express.json({ limit: "100kb" }));
 app.use("/api/auth", authRoutes);
+app.use("/api/employees", employeeRoutes);
 
 app.get("/api/health", (_request, response) => {
   response.status(200).json({
